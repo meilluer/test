@@ -96,6 +96,9 @@ data object HomeScreenPopupEditor : PreferenceRoute
 @Serializable
 data object DockSearchProvider : PreferenceRoute
 
+@Serializable
+data object DrawerSearchProvider : PreferenceRoute
+
 // App Drawer section routes
 @Serializable
 data object AppDrawerHiddenApps : PreferenceRoute

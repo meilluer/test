@@ -114,7 +114,8 @@ fun PreferenceNavigation(
         composable<HomeScreenPopupEditor> { LauncherPopupPreference() }
 
         composable<Dock> { DockPreferences() }
-        composable<DockSearchProvider> { SearchProviderPreferences() }
+        composable<DockSearchProvider> { SearchProviderPreferences(isDock = true) }
+        composable<DrawerSearchProvider> { SearchProviderPreferences(isDock = false) }
 
         composable<Smartspace> { SmartspacePreferences(fromWidget = false) }
         composable<SmartspaceWidget> { SmartspacePreferences(fromWidget = true) }

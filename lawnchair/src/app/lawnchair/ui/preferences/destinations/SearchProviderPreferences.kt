@@ -21,9 +21,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.preferenceManager2
+import app.lawnchair.qsb.providers.CustomApp
 import app.lawnchair.qsb.providers.QsbSearchProvider
 import app.lawnchair.qsb.providers.QsbSearchProviderType
 import app.lawnchair.ui.ModalBottomSheetContent
+import app.lawnchair.ui.preferences.components.controls.TextPreference
 import app.lawnchair.ui.preferences.components.layout.ClickableIcon
 import app.lawnchair.ui.preferences.components.layout.DividerColumn
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
@@ -36,17 +38,20 @@ import com.android.launcher3.R
 
 @Composable
 fun SearchProviderPreferences(
+    isDock: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val bottomSheetHandler = LocalBottomSheetHandler.current
-    val adapter = preferenceManager2().hotseatQsbProvider.getAdapter()
-    val forceWebsiteAdapter = preferenceManager2().hotseatQsbForceWebsite.getAdapter()
+    val prefs2 = preferenceManager2()
+    val adapter = if (isDock) prefs2.hotseatQsbProvider.getAdapter() else prefs2.drawerQsbProvider.getAdapter()
+    val forceWebsiteAdapter = if (isDock) prefs2.hotseatQsbForceWebsite.getAdapter() else prefs2.drawerQsbForceWebsite.getAdapter()
 
     PreferenceLayout(
         label = stringResource(R.string.search_provider),
         modifier = modifier,
     ) {
+
         PreferenceGroup {
             QsbSearchProvider.values().forEach { qsbSearchProvider ->
                 Item {
@@ -85,6 +90,17 @@ fun SearchProviderPreferences(
                                 onWebsiteClick = { forceWebsiteAdapter.onChange(newValue = true) },
                                 showAppDownloadButton = !appInstalled,
                             )
+                        }
+                        ExpandAndShrink(visible = selected && qsbSearchProvider == CustomApp) {
+                            PreferenceDivider(startIndent = 40.dp)
+                            DividerColumn(startIndent = 40.dp) {
+                                val hint = stringResource(id = R.string.custom_search_package_name_hint)
+                                TextPreference(
+                                    adapter = prefs2.customSearchPackageName.getAdapter(),
+                                    label = stringResource(id = R.string.custom_search_package_name_label),
+                                    description = { if (it.isEmpty()) hint else it },
+                                )
+                            }
                         }
                     }
                 }

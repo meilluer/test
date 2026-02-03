@@ -741,6 +741,10 @@
     <string name="search_provider_kagi" translatable="false">Kagi</string>
     <string name="search_provider_custom">Custom</string>
 
+    <string name="custom_search_package_name_label">Custom app package</string>
+    <string name="custom_search_package_name_hint">e.g. com.example.search</string>
+    <string name="custom_search_app_not_found">App not found</string>
+
     <string name="search_provider_sponsored_description">%1$s and Lawnchair have a revenue share agreement.\n\nSearching with %1$s helps support Lawnchair.</string>
 
     <string name="app_label">App</string>

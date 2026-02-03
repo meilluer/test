@@ -260,6 +260,26 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = context.resources.getBoolean(R.bool.config_default_dock_search_bar_force_website),
     )
 
+    val drawerQsbProvider = preference(
+        key = stringPreferencesKey(name = "drawer_search_bar_provider"),
+        defaultValue = getRemoteDefault("drawer_search_bar_provider")?.let {
+            QsbSearchProvider.fromId(it)
+        } ?: QsbSearchProvider.resolveDefault(context),
+        parse = { QsbSearchProvider.fromId(it) },
+        save = { it.id },
+        onSet = { reloadHelper.recreate() },
+    )
+
+    val drawerQsbForceWebsite = preference(
+        key = booleanPreferencesKey(name = "drawer_search_bar_force_website"),
+        defaultValue = context.resources.getBoolean(R.bool.config_default_dock_search_bar_force_website),
+    )
+
+    val customSearchPackageName = preference(
+        key = stringPreferencesKey(name = "custom_search_package_name"),
+        defaultValue = "",
+    )
+
     val accentColor = preference(
         key = stringPreferencesKey(name = "accent_color"),
         parse = ColorOption::fromString,

@@ -23,6 +23,9 @@ import app.lawnchair.ui.preferences.components.controls.MainSwitchPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroupScope
+import app.lawnchair.qsb.providers.QsbSearchProvider
+import app.lawnchair.ui.preferences.components.NavigationActionPreference
+import app.lawnchair.ui.preferences.navigation.DrawerSearchProvider
 import app.lawnchair.ui.preferences.navigation.SearchProviderPreference
 import app.lawnchair.util.FileAccessManager
 import com.android.launcher3.R
@@ -54,6 +57,18 @@ fun DrawerSearchPreference(
                 SwitchPreference(
                     adapter = prefs2.autoShowKeyboardInDrawer.getAdapter(),
                     label = stringResource(id = R.string.pref_search_auto_show_keyboard),
+                )
+            }
+            Item {
+                val drawerQsbProviderAdapter by prefs2.drawerQsbProvider.getAdapter()
+                NavigationActionPreference(
+                    label = stringResource(R.string.search_provider),
+                    destination = DrawerSearchProvider,
+                    subtitle = stringResource(
+                        id = QsbSearchProvider.values()
+                            .first { it == drawerQsbProviderAdapter }
+                            .name,
+                    ),
                 )
             }
             Item {

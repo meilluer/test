@@ -2,6 +2,7 @@ package app.lawnchair.allapps
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
 import android.provider.SearchRecentSuggestions
@@ -28,18 +29,22 @@ import androidx.lifecycle.lifecycleScope
 import app.lawnchair.launcher
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
-import app.lawnchair.preferences2.subscribeBlocking
 import app.lawnchair.qsb.AssistantIconView
+import app.lawnchair.qsb.LawnQsbLayout
 import app.lawnchair.qsb.LawnQsbLayout.Companion.getLensIntent
 import app.lawnchair.qsb.LawnQsbLayout.Companion.getSearchProvider
 import app.lawnchair.qsb.ThemingMethod
+import app.lawnchair.qsb.providers.AppSearch
+import app.lawnchair.qsb.providers.CustomApp
 import app.lawnchair.qsb.providers.Google
 import app.lawnchair.qsb.providers.GoogleGo
 import app.lawnchair.qsb.providers.PixelSearch
+import app.lawnchair.qsb.providers.QsbSearchProvider
 import app.lawnchair.qsb.setThemedIconResource
 import app.lawnchair.search.LawnchairRecentSuggestionProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.theme.drawable.DrawableTokens
+import app.lawnchair.util.subscribeBlocking
 import app.lawnchair.util.viewAttachedScope
 import com.android.launcher3.Insettable
 import com.android.launcher3.InvariantDeviceProfile.OnIDPChangeListener
@@ -56,6 +61,7 @@ import com.android.launcher3.util.Themes
 import com.patrykmichalik.opto.core.firstBlocking
 import java.util.Locale
 import kotlin.math.max
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
@@ -74,6 +80,11 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     private lateinit var micIcon: AssistantIconView
     private lateinit var lensIcon: ImageButton
+
+    private var shouldShowIcons = false
+    private var voiceIntent: Intent? = null
+    private var supportsLens = false
+    private var lensIntent: Intent? = null
 
     private val qsbMarginTopAdjusting = resources.getDimensionPixelSize(R.dimen.qsb_margin_top_adjusting)
     private val allAppsSearchVerticalOffset = resources.getDimensionPixelSize(R.dimen.all_apps_search_vertical_offset)
@@ -122,18 +133,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         micIcon = ViewCompat.requireViewById(this, R.id.mic_btn)
         lensIcon = ViewCompat.requireViewById(this, R.id.lens_btn)
 
-        val shouldShowIcons = prefs2.matchHotseatQsbStyle.firstBlocking()
-
-        val searchProvider = getSearchProvider(context, prefs2)
-        val isGoogle = searchProvider == Google || searchProvider == GoogleGo || searchProvider == PixelSearch
-        val supportsLens = searchProvider == Google || searchProvider == PixelSearch
-
-        val lensIntent = getLensIntent(context)
-        val voiceIntent = AssistantIconView.getVoiceIntent(searchProvider, context)
-
-        micIcon.isVisible = shouldShowIcons && voiceIntent != null
-        lensIcon.isVisible = shouldShowIcons && supportsLens && lensIntent != null
-
         actionButton = ViewCompat.requireViewById(this, R.id.action_btn)
         with(actionButton) {
             isVisible = false
@@ -144,42 +143,14 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             }
         }
 
-        prefs2.themedHotseatQsb.subscribeBlocking(scope = viewAttachedScope) { themed ->
-            with(searchIcon) {
-                isVisible = true
-
-                val iconRes = if (themed) searchProvider.themedIcon else searchProvider.icon
-                val resId = if (shouldShowIcons) iconRes else R.drawable.ic_qsb_search
-                val isThemed = themed || resId == R.drawable.ic_qsb_search
-                val method = if (shouldShowIcons) searchProvider.themingMethod else ThemingMethod.TINT
-
-                setThemedIconResource(
-                    resId = resId,
-                    themed = isThemed,
-                    method = method,
-                )
-
-                setOnClickListener {
-                    val launcher = context.launcher
-                    launcher.lifecycleScope.launch {
-                        searchProvider.launch(launcher)
-                    }
-                }
-            }
-            with(micIcon) {
-                setIcon(isGoogle, themed)
-                setOnClickListener {
-                    context.startActivity(voiceIntent)
-                }
-            }
-            with(lensIcon) {
-                if (lensIntent != null) {
-                    setThemedIconResource(R.drawable.ic_lens_color, themed)
-                    setOnClickListener {
-                        runCatching { context.startActivity(lensIntent) }
-                    }
-                }
-            }
+        combine(
+            prefs2.drawerQsbProvider.get(),
+            prefs2.themedHotseatQsb.get(),
+            prefs2.matchHotseatQsbStyle.get(),
+        ) { provider, themed, matchHotseatStyle ->
+            Triple(provider, themed, matchHotseatStyle)
+        }.subscribeBlocking(scope = viewAttachedScope) { (provider, themed, matchHotseatStyle) ->
+            updateSearchProvider(provider, themed, matchHotseatStyle)
         }
         val currentPaddingLeft = initialPaddingLeft
         val currentPaddingRight = initialPaddingRight
@@ -439,6 +410,71 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private fun updateBgAlpha() {
         val fraction = bgAlphaAnimator.animatedFraction
         bg.alpha = (Utilities.mapRange(fraction, 0f, bgAlpha) * 255).toInt()
+    }
+
+    private fun updateSearchProvider(
+        provider: QsbSearchProvider,
+        themed: Boolean,
+        shouldShowIcons: Boolean,
+    ) {
+        this.shouldShowIcons = shouldShowIcons
+
+        val searchProvider = if (provider == AppSearch ||
+            provider == CustomApp ||
+            LawnQsbLayout.resolveIntent(context, provider.createSearchIntent()) ||
+            LawnQsbLayout.resolveIntent(context, provider.createWebsiteIntent())
+        ) {
+            provider
+        } else {
+            AppSearch
+        }
+        val isGoogle = searchProvider == Google || searchProvider == GoogleGo || searchProvider == PixelSearch
+        
+        this.supportsLens = searchProvider == Google || searchProvider == PixelSearch
+        this.lensIntent = getLensIntent(context)
+        this.voiceIntent = AssistantIconView.getVoiceIntent(searchProvider, context)
+
+        val hasQuery = !input.text.isNullOrEmpty()
+        micIcon.isVisible = shouldShowIcons && voiceIntent != null && !hasQuery
+        lensIcon.isVisible = shouldShowIcons && supportsLens && lensIntent != null && !hasQuery
+
+        with(searchIcon) {
+            isVisible = true
+
+            val iconRes = if (themed) searchProvider.themedIcon else searchProvider.icon
+            val resId = if (shouldShowIcons) iconRes else R.drawable.ic_qsb_search
+            val isThemed = themed || resId == R.drawable.ic_qsb_search
+            val method = if (shouldShowIcons) searchProvider.themingMethod else ThemingMethod.TINT
+
+            setThemedIconResource(
+                resId = resId,
+                themed = isThemed,
+                method = method,
+            )
+
+            setOnClickListener {
+                val launcher = context.launcher
+                launcher.lifecycleScope.launch {
+                    val forceWebsite = prefs2.drawerQsbForceWebsite.firstBlocking()
+                    searchProvider.launch(launcher, forceWebsite)
+                }
+            }
+        }
+        with(micIcon) {
+            setIcon(isGoogle, themed)
+            setOnClickListener {
+                voiceIntent?.let { context.startActivity(it) }
+            }
+        }
+        with(lensIcon) {
+            val intent = lensIntent
+            if (intent != null) {
+                setThemedIconResource(R.drawable.ic_lens_color, themed)
+                setOnClickListener {
+                    runCatching { context.startActivity(intent) }
+                }
+            }
+        }
     }
 
     override fun onIdpChanged(modelPropertiesChanged: Boolean) {
